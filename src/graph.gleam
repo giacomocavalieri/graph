@@ -31,26 +31,26 @@ pub type Undirected
 /// `Undirected`) in its type so that it's impossible to mix up `Directed` and
 /// `Undirected` graphs inadvertently.
 ///
-pub opaque type Graph(direction, value, label) {
-  Graph(Dict(Int, Context(value, label)))
+pub opaque type Graph(direction, id, value, label) {
+  Graph(Dict(id, Context(id, value, label)))
 }
 
 /// A node making up a graph. Every node is identified by a number and can hold
 /// an arbitrary value.
 ///
-pub type Node(value) {
-  Node(id: Int, value: value)
+pub type Node(id, value) {
+  Node(id: id, value: value)
 }
 
 /// The context associated with a node in a graph: it contains the node itself
 /// and all the incoming and outgoing edges. Edges are stored in a dict going
 /// from neighbour's id to the edge label.
 ///
-pub type Context(value, label) {
+pub type Context(id, value, label) {
   Context(
-    incoming: Dict(Int, label),
-    node: Node(value),
-    outgoing: Dict(Int, label),
+    incoming: Dict(id, label),
+    node: Node(id, value),
+    outgoing: Dict(id, label),
   )
 }
 
@@ -58,7 +58,7 @@ pub type Context(value, label) {
 
 /// Creates a new empty graph.
 ///
-pub fn new() -> Graph(direction, value, label) {
+pub fn new() -> Graph(direction, id, value, label) {
   Graph(dict.new())
 }
 
@@ -76,7 +76,9 @@ pub fn new() -> Graph(direction, value, label) {
 ///   |> graph.nodes
 /// ```
 ///
-pub fn nodes(graph: Graph(direction, value, label)) -> List(Node(value)) {
+pub fn nodes(
+  graph: Graph(direction, id, value, label),
+) -> List(Node(id, value)) {
   let Graph(graph) = graph
   use acc, _node_id, Context(node: node, ..) <- dict.fold(over: graph, from: [])
   [node, ..acc]
@@ -96,7 +98,7 @@ pub fn nodes(graph: Graph(direction, value, label)) -> List(Node(value)) {
 ///   |> graph.size
 /// ```
 ///
-pub fn size(graph: Graph(direction, value, label)) -> Int {
+pub fn size(graph: Graph(direction, id, value, label)) -> Int {
   let Graph(graph) = graph
   dict.size(graph)
 }
@@ -114,7 +116,10 @@ pub fn size(graph: Graph(direction, value, label)) -> Int {
 /// assert !graph.has_node(graph, 2)
 /// ```
 ///
-pub fn has_node(graph: Graph(direction, value, label), node_id: Int) -> Bool {
+pub fn has_node(
+  graph: Graph(direction, id, value, label),
+  node_id: id,
+) -> Bool {
   let Graph(graph) = graph
   dict.has_key(graph, node_id)
 }
@@ -136,9 +141,9 @@ pub fn has_node(graph: Graph(direction, value, label), node_id: Int) -> Bool {
 /// ```
 ///
 pub fn has_edge(
-  graph: Graph(direction, value, label),
-  from source: Int,
-  to destination: Int,
+  graph: Graph(direction, id, value, label),
+  from source: id,
+  to destination: id,
 ) -> Bool {
   case get_context(graph, source) {
     Ok(Context(outgoing: outgoing, ..)) -> dict.has_key(outgoing, destination)
@@ -160,9 +165,9 @@ pub fn has_edge(
 /// ```
 ///
 pub fn get_context(
-  graph: Graph(direction, value, label),
-  of node: Int,
-) -> Result(Context(value, label), Nil) {
+  graph: Graph(direction, id, value, label),
+  of node: id,
+) -> Result(Context(id, value, label), Nil) {
   let Graph(graph) = graph
   dict.get(graph, node)
 }
@@ -173,9 +178,12 @@ pub fn get_context(
 /// removed.
 ///
 pub fn match(
-  graph: Graph(direction, value, label),
-  node_id: Int,
-) -> Result(#(Context(value, label), Graph(direction, value, label)), Nil) {
+  graph: Graph(direction, id, value, label),
+  node_id: id,
+) -> Result(
+  #(Context(id, value, label), Graph(direction, id, value, label)),
+  Nil,
+) {
   use Context(incoming, node, outgoing) <- result.try(get_context(
     graph,
     node_id,
@@ -191,8 +199,11 @@ pub fn match(
 /// graph: that is, the original graph where that node has been removed.
 ///
 pub fn match_any(
-  graph: Graph(direction, value, label),
-) -> Result(#(Context(value, label), Graph(direction, value, label)), Nil) {
+  graph: Graph(direction, id, value, label),
+) -> Result(
+  #(Context(id, value, label), Graph(direction, id, value, label)),
+  Nil,
+) {
   let Graph(dict) = graph
   case dict.keys(dict) {
     [] -> Error(Nil)
@@ -208,9 +219,9 @@ pub fn match_any(
 /// The newly added node won't be connected to any existing node.
 ///
 pub fn insert_node(
-  graph: Graph(direction, value, label),
-  node: Node(value),
-) -> Graph(direction, value, label) {
+  graph: Graph(direction, id, value, label),
+  node: Node(id, value),
+) -> Graph(direction, id, value, label) {
   let Graph(graph) = graph
   let empty_context = Context(dict.new(), node, dict.new())
   let new_graph = dict.insert(graph, node.id, empty_context)
@@ -220,11 +231,11 @@ pub fn insert_node(
 /// Adds an edge connecting two nodes in a directed graph.
 ///
 pub fn insert_directed_edge(
-  graph: Graph(Directed, value, label),
+  graph: Graph(Directed, id, value, label),
   labelled label: label,
-  from source: Int,
-  to destination: Int,
-) -> Graph(Directed, value, label) {
+  from source: id,
+  to destination: id,
+) -> Graph(Directed, id, value, label) {
   graph
   |> update_context(of: source, with: add_outgoing_edge(_, destination, label))
   |> update_context(of: destination, with: add_incoming_edge(_, source, label))
@@ -233,11 +244,11 @@ pub fn insert_directed_edge(
 /// Adds an edge connecting two nodes in an undirected graph.
 ///
 pub fn insert_undirected_edge(
-  graph: Graph(Undirected, value, label),
+  graph: Graph(Undirected, id, value, label),
   labelled label: label,
-  between one: Int,
-  and other: Int,
-) -> Graph(Undirected, value, label) {
+  between one: id,
+  and other: id,
+) -> Graph(Undirected, id, value, label) {
   graph
   |> update_context(of: one, with: fn(context) {
     add_outgoing_edge(context, other, label)
@@ -250,10 +261,10 @@ pub fn insert_undirected_edge(
 }
 
 fn update_context(
-  in graph: Graph(direction, value, label),
-  of node: Int,
-  with fun: fn(Context(value, label)) -> Context(value, label),
-) -> Graph(direction, value, label) {
+  in graph: Graph(direction, id, value, label),
+  of node: id,
+  with fun: fn(Context(id, value, label)) -> Context(id, value, label),
+) -> Graph(direction, id, value, label) {
   let Graph(graph) = graph
   case dict.get(graph, node) {
     Ok(context) -> Graph(dict.insert(graph, node, fun(context)))
@@ -262,35 +273,35 @@ fn update_context(
 }
 
 fn add_outgoing_edge(
-  context: Context(value, label),
-  to node: Int,
+  context: Context(id, value, label),
+  to node: id,
   labelled label: label,
-) -> Context(value, label) {
+) -> Context(id, value, label) {
   let Context(outgoing: outgoing, ..) = context
   Context(..context, outgoing: dict.insert(outgoing, node, label))
 }
 
 fn remove_outgoing_edge(
-  context: Context(value, label),
-  to node: Int,
-) -> Context(value, label) {
+  context: Context(id, value, label),
+  to node: id,
+) -> Context(id, value, label) {
   let Context(outgoing: outgoing, ..) = context
   Context(..context, outgoing: dict.delete(outgoing, node))
 }
 
 fn add_incoming_edge(
-  context: Context(value, label),
-  from node: Int,
+  context: Context(id, value, label),
+  from node: id,
   labelled label: label,
-) -> Context(value, label) {
+) -> Context(id, value, label) {
   let Context(incoming: incoming, ..) = context
   Context(..context, incoming: dict.insert(incoming, node, label))
 }
 
 fn remove_incoming_edge(
-  context: Context(value, label),
-  from node: Int,
-) -> Context(value, label) {
+  context: Context(id, value, label),
+  from node: id,
+) -> Context(id, value, label) {
   let Context(incoming: incoming, ..) = context
   Context(..context, incoming: dict.delete(incoming, node))
 }
@@ -299,9 +310,9 @@ fn remove_incoming_edge(
 /// given id it does nothing.
 ///
 pub fn remove_node(
-  graph: Graph(direction, value, label),
-  node_id: Int,
-) -> Graph(direction, value, label) {
+  graph: Graph(direction, id, value, label),
+  node_id: id,
+) -> Graph(direction, id, value, label) {
   case graph, get_context(graph, node_id) {
     _, Error(_) -> graph
     Graph(graph), Ok(Context(incoming, _, outgoing)) ->
@@ -313,20 +324,20 @@ pub fn remove_node(
 }
 
 fn remove_incoming_occurrences(
-  in graph: Dict(Int, Context(value, label)),
-  of node: Int,
-  from nodes: Dict(Int, a),
-) -> Dict(Int, Context(value, label)) {
+  in graph: Dict(id, Context(id, value, label)),
+  of node: id,
+  from nodes: Dict(id, a),
+) -> Dict(id, Context(id, value, label)) {
   use context, _ <- dict_map_shared_keys(graph, with: nodes)
   let Context(incoming: incoming, ..) = context
   Context(..context, incoming: dict.delete(incoming, node))
 }
 
 fn remove_outgoing_occurrences(
-  in graph: Dict(Int, Context(value, label)),
-  of node: Int,
-  from nodes: Dict(Int, a),
-) -> Dict(Int, Context(value, label)) {
+  in graph: Dict(id, Context(id, value, label)),
+  of node: id,
+  from nodes: Dict(id, a),
+) -> Dict(id, Context(id, value, label)) {
   use context, _ <- dict_map_shared_keys(graph, with: nodes)
   let Context(outgoing: outgoing, ..) = context
   Context(..context, outgoing: dict.delete(outgoing, node))
@@ -335,10 +346,10 @@ fn remove_outgoing_occurrences(
 /// Removes a directed edge connecting two nodes from a graph.
 ///
 pub fn remove_directed_edge(
-  graph: Graph(Directed, value, label),
-  from source: Int,
-  to destination: Int,
-) -> Graph(Directed, value, label) {
+  graph: Graph(Directed, id, value, label),
+  from source: id,
+  to destination: id,
+) -> Graph(Directed, id, value, label) {
   graph
   |> update_context(of: source, with: remove_outgoing_edge(_, to: destination))
   |> update_context(of: destination, with: remove_incoming_edge(_, from: source))
@@ -347,10 +358,10 @@ pub fn remove_directed_edge(
 /// Removes an undirected edge connecting two nodes from a graph.
 ///
 pub fn remove_undirected_edge(
-  graph: Graph(Undirected, value, label),
-  between one: Int,
-  and other: Int,
-) -> Graph(Undirected, value, label) {
+  graph: Graph(Undirected, id, value, label),
+  between one: id,
+  and other: id,
+) -> Graph(Undirected, id, value, label) {
   graph
   |> update_context(of: one, with: fn(context) {
     remove_outgoing_edge(context, to: other)
@@ -386,9 +397,9 @@ pub fn remove_undirected_edge(
 // /// ```
 // ///
 // pub fn fold(
-//   over graph: Graph(direction, value, label),
+//   over graph: Graph(direction, id, value, label),
 //   from initial: b,
-//   with fun: fn(b, Context(value, label)) -> b,
+//   with fun: fn(b, Context(id, value, label)) -> b,
 // ) -> b {
 //   let Graph(graph) = graph
 //   use acc, _node_id, context <- dict.fold(over: graph, from: initial)
@@ -418,17 +429,17 @@ pub fn remove_undirected_edge(
 // /// ```
 // ///
 // pub fn map_contexts(
-//   in graph: Graph(direction, value, label),
-//   with fun: fn(Context(value, label)) -> Context(value, label),
-// ) -> Graph(Directed, value, label) {
+//   in graph: Graph(direction, id, value, label),
+//   with fun: fn(Context(id, value, label)) -> Context(id, value, label),
+// ) -> Graph(Directed, id, value, label) {
 //   use acc, context <- fold(over: graph, from: new())
 //   insert_context(acc, fun(context))
 // }
 
 // fn insert_context(
-//   graph: Graph(direction, value, label),
-//   context: Context(value, label),
-// ) -> Graph(Directed, value, label) {
+//   graph: Graph(direction, id, value, label),
+//   context: Context(id, value, label),
+// ) -> Graph(Directed, id, value, label) {
 //   let Graph(graph) = graph
 //   let new_graph = dict.insert(graph, context.node.id, context)
 //   Graph(new_graph)
@@ -447,7 +458,7 @@ pub fn remove_undirected_edge(
 // /// ```
 // ///
 // pub fn map_values(
-//   in graph: Graph(direction, value, label),
+//   in graph: Graph(direction, id, value, label),
 //   with fun: fn(value) -> new_value,
 // ) -> Graph(direction, new_value, label) {
 //   let Graph(graph) = graph
@@ -476,9 +487,9 @@ pub fn remove_undirected_edge(
 // /// ```
 // ///
 // pub fn map_labels(
-//   in graph: Graph(direction, value, label),
+//   in graph: Graph(direction, id, value, label),
 //   with fun: fn(label) -> new_label,
-// ) -> Graph(direction, value, new_label) {
+// ) -> Graph(direction, id, value, new_label) {
 //   // Since this function doesn't change the graph's topology I'm not
 //   // implementing it with a `graph.fold` or a `graph.map_contexts`, it would
 //   // increase code reuse but would rebuild a new graph each time by adding
@@ -497,8 +508,8 @@ pub fn remove_undirected_edge(
 /// become outgoing and vice-versa.
 ///
 pub fn reverse_edges(
-  graph: Graph(Directed, value, label),
-) -> Graph(Directed, value, label) {
+  graph: Graph(Directed, id, value, label),
+) -> Graph(Directed, id, value, label) {
   // Since this function doesn't change the graph's structure I'm not
   // implementing it with a `graph.fold` or a `graph.map_contexts`, it would
   // increase code reuse but would rebuild a new graph each time by adding
@@ -516,8 +527,8 @@ pub fn reverse_edges(
 /// the nodes going in both directions.
 ///
 pub fn to_directed(
-  graph: Graph(Undirected, value, label),
-) -> Graph(Directed, value, label) {
+  graph: Graph(Undirected, id, value, label),
+) -> Graph(Directed, id, value, label) {
   let Graph(graph) = graph
   Graph(graph)
 }
