@@ -220,11 +220,13 @@ pub fn match_any(
 ///
 pub fn insert_node(
   graph: Graph(direction, id, value, label),
-  node: Node(id, value),
+  id: id,
+  value: value,
 ) -> Graph(direction, id, value, label) {
   let Graph(graph) = graph
+  let node = Node(id, value)
   let empty_context = Context(dict.new(), node, dict.new())
-  let new_graph = dict.insert(graph, node.id, empty_context)
+  let new_graph = dict.insert(graph, id, empty_context)
   Graph(new_graph)
 }
 
